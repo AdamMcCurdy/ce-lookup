@@ -97,11 +97,33 @@ function App() {
 
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase()
-      const terms = query.split(/\s+/).filter(t => t.length > 0)
+
+      // Parse quoted terms (exact word match) and unquoted terms (partial match)
+      const exactTerms: string[] = []
+      const partialTerms: string[] = []
+
+      // Extract quoted phrases first
+      const withoutQuoted = query.replace(/"([^"]+)"/g, (_, term) => {
+        exactTerms.push(term.trim())
+        return ''
+      })
+
+      // Remaining words are partial matches
+      withoutQuoted.split(/\s+/).filter(t => t.length > 0).forEach(t => partialTerms.push(t))
 
       results = results.filter(ce => {
         const searchText = `${ce.text} ${ce.category || ''} ${ce.agencyName}`.toLowerCase()
-        return terms.every(term => searchText.includes(term))
+
+        // Check partial matches (contains)
+        const partialsMatch = partialTerms.every(term => searchText.includes(term))
+
+        // Check exact word matches (word boundaries)
+        const exactsMatch = exactTerms.every(term => {
+          const regex = new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`)
+          return regex.test(searchText)
+        })
+
+        return partialsMatch && exactsMatch
       })
     }
 
@@ -157,7 +179,7 @@ function App() {
           </svg>
           <input
             type="text"
-            placeholder="Search CEs... (e.g., gas well, road, timber)"
+            placeholder='Search CEs... (use "oil" for exact word)'
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="search-input"
